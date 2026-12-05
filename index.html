@@ -1222,28 +1222,30 @@ function executePrint(title, bodyHtml, opts){
   if(!w){ alert(t('پرنٹ ونڈو کھولنے میں مسئلہ، براہ کرم پاپ اپ کی اجازت دیں','Could not open print window — please allow pop-ups')); return; }
   w.document.write(`<!DOCTYPE html><html lang="${LANG}" dir="${LANG==='ur'?'rtl':'ltr'}"><head><meta charset="UTF-8">
     <title>${title}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
       @page{ size: A4 ${orientation}; margin: ${opts.margin||'12mm'}; }
       *{box-sizing:border-box;}
       html,body{max-width:100%; overflow-x:hidden;}
-      body{font-family:'Noto Nastaliq Urdu','Inter',sans-serif; padding:22px; color:#2a2116; position:relative;}
-      h1{font-size:18px; margin-bottom:2px; overflow-wrap:break-word; word-break:break-word;}
-      .org-name{font-size:15px; font-weight:700; color:#123524; margin-bottom:2px; overflow-wrap:break-word; word-break:break-word;}
-      .sub{font-size:12px; color:#5c5140; margin-bottom:16px; overflow-wrap:break-word; word-break:break-word;}
+      body{font-family:'Noto Nastaliq Urdu','Jameel Noori Nastaleeq','Inter',sans-serif; padding:22px; color:#1d160c; position:relative; line-height:${LANG==='ur'?1.9:1.4}; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+      h1{font-size:${LANG==='ur'?23:18}px; font-weight:700; margin-bottom:2px; overflow-wrap:break-word; word-break:break-word;}
+      .org-name{font-size:${LANG==='ur'?19:15}px; font-weight:700; color:#123524; margin-bottom:2px; overflow-wrap:break-word; word-break:break-word;}
+      .sub{font-size:${LANG==='ur'?14:12}px; color:#4a402e; margin-bottom:16px; overflow-wrap:break-word; word-break:break-word;}
       .block-label{font-size:12px; font-weight:700; color:#123524; margin:14px 0 4px; overflow-wrap:break-word; word-break:break-word;}
       /* table-layout:fixed (instead of auto) forces the browser to respect the page
          width no matter how long a single name/head label is — combined with
          word-break below, a very long name wraps inside its own cell instead of
          pushing the table (and the print margin) wider than the A4 page. */
-      table{width:100%; max-width:100%; border-collapse:collapse; font-size:${(12*fontScale).toFixed(1)}px; margin-bottom:14px; table-layout:fixed; page-break-inside:auto;}
+      table{width:100%; max-width:100%; border-collapse:collapse; font-size:${((LANG==='ur'?14.5:12)*fontScale).toFixed(1)}px; margin-bottom:14px; table-layout:fixed; page-break-inside:auto;}
       thead{display:table-header-group;}
       tr{page-break-inside:avoid; page-break-after:auto;}
-      th,td{border:1px solid #ccc; padding:${Math.max(3,5*fontScale).toFixed(1)}px ${Math.max(3,7*fontScale).toFixed(1)}px; text-align:center; white-space:normal; word-break:break-word; overflow-wrap:anywhere; hyphens:auto;}
-      th{background:#eee0b6;}
+      th,td{border:1px solid #bdb48f; padding:${Math.max(3,5*fontScale).toFixed(1)}px ${Math.max(3,7*fontScale).toFixed(1)}px; text-align:center; white-space:normal; word-break:break-word; overflow-wrap:anywhere; hyphens:auto; font-weight:${LANG==='ur'?600:500}; line-height:${LANG==='ur'?1.85:1.4};}
+      th{background:#eee0b6; font-weight:700;}
       tr.total-row td{background:#f0e9d2; font-weight:700;}
       .fin{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px;}
-      .fin div{border:1px solid #ccc; border-radius:6px; padding:8px 12px; font-size:12px;}
-      .fin b{display:block; font-size:15px; margin-top:2px;}
+      .fin div{border:1px solid #ccc; border-radius:6px; padding:8px 12px; font-size:${LANG==='ur'?14:12}px;}
+      .fin b{display:block; font-size:${LANG==='ur'?17:15}px; margin-top:2px;}
       .print-actions{display:flex; gap:10px; margin-bottom:16px;}
       .print-actions button{
         font-family:inherit; font-size:13px; font-weight:600; padding:8px 16px; border-radius:8px; cursor:pointer;
@@ -1270,7 +1272,18 @@ function executePrint(title, bodyHtml, opts){
     </body></html>`);
   w.document.close();
   w.focus();
-  setTimeout(()=>{ w.print(); }, 300);
+  /* فونٹ لوڈ ہونے کے بعد ہی پرنٹ ڈائیلاگ کھولیں تاکہ نستعلیق پوری طرح لگے */
+  let __pd=false;
+  const __go=()=>{ if(__pd) return; __pd=true; setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 200); };
+  const __afterLoad=()=>{
+    try{
+      const fs=w.document.fonts;
+      if(fs && fs.load){ Promise.all([fs.load("400 16px 'Noto Nastaliq Urdu'"), fs.load("700 16px 'Noto Nastaliq Urdu'"), fs.load("600 16px 'Noto Nastaliq Urdu'")]).then(()=>fs.ready).then(__go,__go); }
+      else __go();
+    }catch(e){ __go(); }
+  };
+  try{ w.addEventListener('load', __afterLoad); }catch(e){}
+  setTimeout(__go, 4500);   /* انٹرنیٹ نہ ہو تو بھی پرنٹ رکے نہیں */
 }
 /* Auto Settings: smart diagnostic + auto layout (orientation & font-scale picked automatically) */
 function applyAutoPrint(title, bodyHtml){
@@ -1571,6 +1584,7 @@ function migrateDB(){
   if(DB.incomeEntries===undefined) DB.incomeEntries=[];
   if(DB.orgName===undefined) DB.orgName='';
   if(DB.cashForms===undefined) DB.cashForms={};
+  if(DB.cashSaved===undefined) DB.cashSaved=[];
   if(DB.cashOpeningBalance===undefined) DB.cashOpeningBalance=0;
   if(DB.security===undefined) DB.security={pinEnabled:false, pinHash:'', editPinEnabled:false, editPinHash:'', biometricEnabled:false, biometricCredId:'', backupEncEnabled:false, backupPassHash:'', dataEncEnabled:false};
   if(DB.security.backupEncEnabled===undefined) DB.security.backupEncEnabled=false;
@@ -3315,20 +3329,22 @@ function renderCashModal(){
       <div style="flex:1;min-width:150px;"><label>${t('تاریخ','Date')}</label><input class="cf-in" type="date" value="${kEsc(f.sdate)}" onchange="cfSet('x',0,'sdate',this.value)"></div>
     </div>
     <div class="toolbar" style="margin-top:12px;">
+      <button class="btn sm" id="cfSaveBtn" onclick="cfSaveForm()">💾 ${t('محفوظ کریں','Save')}</button>
       <button class="btn outline sm" onclick="printCashForm()">🖨 ${t('پرنٹ','Print')}</button>
       <button class="btn outline sm" onclick="shareCashForm()">📤 ${t('شیئر','Share')}</button>
+      <button class="btn outline sm" onclick="openCashSaved()">📂 ${t('محفوظ شدہ','Saved')} (${(DB.cashSaved||[]).length})</button>
       <button class="btn outline sm" onclick="cfClear()">🗑 ${t('صاف','Clear')}</button>
     </div>`);
 }
-function cashFormPrintHtml(){
-  const f = cashFormGet(cashFormMonth); const A=cfSum(f.a), B=cfSum(f.b);
+function cashFormPrintHtml(fo, mo){
+  const f = fo || cashFormGet(cashFormMonth); const mon = mo || cashFormMonth; const A=cfSum(f.a), B=cfSum(f.b);
   const pad=(rows,n)=>{ const r=rows.slice(); while(r.length<n) r.push(null); return r; };
   const cell=v=>v?kEsc(v):'&nbsp;';
   const amt=r=>(r&&r.amt)?fmtNum(parseFloat(r.amt)):'&nbsp;';
   const ra = pad(f.a,10).map((r,i)=>`<tr><td>${i+1}</td><td>${r?cell(r.bank):'&nbsp;'}</td><td>${r?cell(r.date):'&nbsp;'}</td><td>${r?cell(r.slip):'&nbsp;'}</td><td>${amt(r)}</td><td>${r?cell(r.note):'&nbsp;'}</td></tr>`).join('');
   const rb = pad(f.b,2).map((r,i)=>`<tr><td>${i+1}</td><td>${r?cell(r.desc):'&nbsp;'}</td><td>${r?cell(r.date):'&nbsp;'}</td><td>${r?cell(r.chq):'&nbsp;'}</td><td>${amt(r)}</td><td>${r?cell(r.note):'&nbsp;'}</td></tr>`).join('');
   return `<style>
-    .cfp{font-size:13px;} .cfp .hd{text-align:center;padding:10px 8px;border:1.5px solid #cdbf8a;border-radius:12px;background:#fbf6e4;margin-bottom:10px;}
+    .cfp{font-size:${LANG==='ur'?15:13}px;} .cfp .hd{text-align:center;padding:10px 8px;border:1.5px solid #cdbf8a;border-radius:12px;background:#fbf6e4;margin-bottom:10px;}
     .cfp .hd b{font-size:16px;color:#123524;} .cfp .hd div{margin-top:4px;font-size:13px;}
     .cfp .sec{margin:12px 0 5px;padding:5px 12px;border-radius:8px;background:#eaf3ec;color:#123524;font-weight:700;font-size:13px;}
     .cfp table{margin-bottom:4px;} .cfp th{background:#f3ebc9;} .cfp td{height:26px;}
@@ -3338,7 +3354,7 @@ function cashFormPrintHtml(){
   </style><div class="cfp">
     <div class="hd"><b>${t('جماعت احمدیہ','Jamaat Ahmadiyya')} ${kEsc(f.jamaat||'__________')}</b>
       <div>${t('امین کے پاس جمع کروائی گئی نقد رقم اور چیکوں کی تفصیلات','Details of cash and cheques deposited with the Ameen')}</div>
-      <div>${t('ماہ','Month')}: <b>${monthLabel(cashFormMonth,LANG)}</b></div></div>
+      <div>${t('ماہ','Month')}: <b>${monthLabel(mon,LANG)}</b></div></div>
     <div class="sec">${t('حصہ الف: بینکوں میں جمع کروائی گئی نقد رقم کی تفصیلات','Part A: Cash deposited in banks')}</div>
     <table><thead><tr><th style="width:8%">${t('نمبر شمار','No.')}</th><th>${t('بینک کا نام','Bank')}</th><th style="width:16%">${t('جمع کروانے کی تاریخ','Deposit date')}</th><th style="width:18%">${t('ڈپازٹ سلپ / چیک نمبر','Slip / Cheque no.')}</th><th style="width:14%">${t('رقم','Amount')}</th><th style="width:14%">${t('کیفیت','Remarks')}</th></tr></thead><tbody>${ra}</tbody></table>
     <div class="tot"><span>${t('حصہ الف کا کل میزان','Part A total')}</span><span>${fmtNum(A)}</span></div>
@@ -3353,14 +3369,94 @@ function printCashForm(){
   closeModal();
   executePrint(t('تفصیلات کیش','Cash Details'), cashFormPrintHtml(), {orientation:'portrait', watermark:false});
 }
-function shareCashForm(){
-  const f = cashFormGet(cashFormMonth); const A=cfSum(f.a), B=cfSum(f.b);
-  let x = `${t('جماعت احمدیہ','Jamaat')} ${f.jamaat||''}\n${t('تفصیلات کیش','Cash Details')} — ${monthLabel(cashFormMonth,LANG)}\n\n${t('حصہ الف: بینکوں میں جمع شدہ','Part A: Bank deposits')}\n`;
+function shareCashForm(fo, mo){
+  const f = (fo&&fo.a) ? fo : cashFormGet(cashFormMonth); const mon = (fo&&fo.a&&mo) ? mo : cashFormMonth; const A=cfSum(f.a), B=cfSum(f.b);
+  let x = `${t('جماعت احمدیہ','Jamaat')} ${f.jamaat||''}\n${t('تفصیلات کیش','Cash Details')} — ${monthLabel(mon,LANG)}\n\n${t('حصہ الف: بینکوں میں جمع شدہ','Part A: Bank deposits')}\n`;
   f.a.forEach((r,i)=>{ if(r.bank||r.amt) x += `${i+1}. ${r.bank||'-'} | ${r.date||'-'} | ${r.slip||'-'} | ${fmtNum(parseFloat(r.amt)||0)}${r.note?' | '+r.note:''}\n`; });
   x += `${t('میزان الف','Total A')}: ${fmtNum(A)}\n\n${t('حصہ ب: امارت','Part B: Amarat')}\n`;
   f.b.forEach((r,i)=>{ if(r.amt||r.chq) x += `${i+1}. ${r.desc||'-'} | ${r.date||'-'} | ${r.chq||'-'} | ${fmtNum(parseFloat(r.amt)||0)}${r.note?' | '+r.note:''}\n`; });
   x += `${t('میزان ب','Total B')}: ${fmtNum(B)}\n\n${t('مجموعی میزان','Grand total')}: ${fmtNum(A+B)}\n${t('امین حلقہ','Ameen Halqa')}: ${f.ameen||'__________'}`;
   shareReport(t('تفصیلات کیش','Cash Details'), x);
+}
+
+/* ============ تفصیلات کیش: محفوظ کریں + محفوظ شدہ فہرست (کھولیں / پرنٹ / ترمیم / حذف) ============ */
+function cashSavedList(){ if(!DB.cashSaved) DB.cashSaved=[]; return DB.cashSaved; }
+function cfClone(o){ return JSON.parse(JSON.stringify(o)); }
+function cfRecTotal(f){ return cfSum(f.a)+cfSum(f.b); }
+function cfSaveForm(){
+  const f = cashFormGet(cashFormMonth);
+  const jm = (f.jamaat||'').trim();
+  const list = cashSavedList();
+  const ex = list.find(x=> x.month===cashFormMonth && ((x.form&&x.form.jamaat)||'').trim()===jm );
+  if(ex && !confirm(t('اس ماہ اور جماعت کی تفصیلات پہلے سے محفوظ ہیں۔ نئی تفصیلات سے تبدیل کر دیں؟','This month/jamaat is already saved. Replace it with the current details?'))) return;
+  const rec = {id: ex?ex.id:uid('cs'), month:cashFormMonth, savedAt:new Date().toISOString(), form:cfClone(f)};
+  if(ex) list[list.indexOf(ex)] = rec; else list.unshift(rec);
+  saveDB();
+  const b = document.getElementById('cfSaveBtn');
+  if(b){ b.textContent = '✔ '+t('محفوظ ہو گیا','Saved'); setTimeout(()=>{ const bb=document.getElementById('cfSaveBtn'); if(bb) bb.textContent='💾 '+t('محفوظ کریں','Save'); },1600);
+    const sb = document.querySelector('#modalBg [onclick="openCashSaved()"]'); if(sb) sb.textContent = '📂 '+t('محفوظ شدہ','Saved')+' ('+list.length+')'; }
+}
+function cfFmtStamp(iso){ try{ return new Date(iso).toLocaleString(LANG==='ur'?'ur-PK':'en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return iso||''; } }
+function openCashSaved(){
+  const list = cashSavedList().slice().sort((a,b)=> (b.month||'').localeCompare(a.month||'') || (b.savedAt||'').localeCompare(a.savedAt||''));
+  const rows = list.map(r=>`
+    <div class="cfs-row">
+      <div class="cfs-main">
+        <b>${monthLabel(r.month,LANG)}</b>
+        <span>${kEsc((r.form&&r.form.jamaat)||'')||'—'}</span>
+        <span class="cfs-amt">${fmtNum(cfRecTotal(r.form))}</span>
+        <small>${cfFmtStamp(r.savedAt)}</small>
+      </div>
+      <div class="cfs-btns">
+        <button class="btn outline sm" onclick="cfViewSaved('${r.id}')">👁 ${t('کھولیں','Open')}</button>
+        <button class="btn outline sm" onclick="cfPrintSaved('${r.id}')">🖨 ${t('پرنٹ','Print')}</button>
+        <button class="btn outline sm" onclick="cfLoadSaved('${r.id}')">✏️ ${t('ترمیم','Edit')}</button>
+        <button class="btn danger" onclick="cfDeleteSaved('${r.id}')">🗑</button>
+      </div>
+    </div>`).join('');
+  showModal(`
+    <style>
+      .cfs-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 10px;margin-bottom:7px;border:1px solid #dcd0a4;border-radius:11px;background:#fffdf4;}
+      .cfs-main{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0;} .cfs-main b{color:#123524;font-size:14px;}
+      .cfs-amt{font-weight:700;color:#1d5c3a;direction:ltr;unicode-bidi:embed;} .cfs-main small{color:#8a7d55;font-size:11px;}
+      .cfs-btns{display:flex;gap:5px;flex-wrap:wrap;}
+    </style>
+    <h3>📂 ${t('محفوظ شدہ تفصیلات کیش','Saved Cash Details')}</h3>
+    ${rows || `<div class="empty">${t('ابھی کوئی تفصیلات محفوظ نہیں۔ فارم میں «محفوظ کریں» دبائیں۔','Nothing saved yet. Press “Save” in the form.')}</div>`}
+    <div class="toolbar" style="margin-top:12px;"><button class="btn outline sm" onclick="renderCashModal()">‹ ${t('واپس فارم پر','Back to form')}</button></div>`);
+}
+function cfFindSaved(id){ return cashSavedList().find(x=>x.id===id); }
+function cfViewSaved(id){
+  const r = cfFindSaved(id); if(!r) return;
+  showModal(`
+    <style>.cfv table{width:100%;border-collapse:collapse;} .cfv th,.cfv td{border:1px solid #cfc49a;padding:5px 6px;text-align:center;font-size:13px;} .cfv th{background:#f3ebc9;}</style>
+    <h3>👁 ${t('تفصیلات کیش','Cash Details')} — ${monthLabel(r.month,LANG)}</h3>
+    <div class="toolbar" style="margin-bottom:10px;">
+      <button class="btn outline sm" onclick="openCashSaved()">‹ ${t('واپس','Back')}</button>
+      <button class="btn outline sm" onclick="cfPrintSaved('${r.id}')">🖨 ${t('پرنٹ','Print')}</button>
+      <button class="btn outline sm" onclick="cfShareSaved('${r.id}')">📤 ${t('شیئر','Share')}</button>
+      <button class="btn outline sm" onclick="cfLoadSaved('${r.id}')">✏️ ${t('فارم میں ترمیم','Edit in form')}</button>
+    </div>
+    <div class="cfv">${cashFormPrintHtml(r.form, r.month)}</div>`);
+}
+function cfPrintSaved(id){
+  const r = cfFindSaved(id); if(!r) return;
+  closeModal();
+  executePrint(t('تفصیلات کیش','Cash Details'), cashFormPrintHtml(r.form, r.month), {orientation:'portrait', watermark:false});
+}
+function cfShareSaved(id){ const r = cfFindSaved(id); if(r) shareCashForm(r.form, r.month); }
+function cfLoadSaved(id){
+  const r = cfFindSaved(id); if(!r) return;
+  const cur = DB.cashForms && DB.cashForms[r.month];
+  if(cur && JSON.stringify(cur)!==JSON.stringify(r.form) && !confirm(t('اس ماہ کا موجودہ فارم محفوظ شدہ تفصیلات سے تبدیل ہو جائے گا۔ جاری رکھیں؟','The current form for this month will be replaced by the saved details. Continue?'))) return;
+  if(!DB.cashForms) DB.cashForms = {};
+  DB.cashForms[r.month] = cfClone(r.form);
+  cashFormMonth = r.month;
+  saveDB(); renderCashModal();
+}
+function cfDeleteSaved(id){
+  if(!confirm(t('یہ محفوظ شدہ تفصیلات حذف کر دیں؟','Delete this saved record?'))) return;
+  DB.cashSaved = cashSavedList().filter(x=>x.id!==id); saveDB(); openCashSaved();
 }
 
 function muhassilBookCount(){ return new Set(DB.entries.map(e=>String(e.bookNo||'').trim()).filter(Boolean)).size; }
