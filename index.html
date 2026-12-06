@@ -1225,22 +1225,22 @@ function executePrint(title, bodyHtml, opts){
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-      @page{ size: A4 ${orientation}; margin: ${opts.margin||'12mm'}; }
+      @page{ size: A4 ${orientation}; margin: ${opts.margin||'8mm 10mm'}; }
       *{box-sizing:border-box;}
       html,body{max-width:100%; overflow-x:hidden;}
-      body{font-family:'Noto Nastaliq Urdu','Jameel Noori Nastaleeq','Inter',sans-serif; padding:22px; color:#1d160c; position:relative; line-height:${LANG==='ur'?1.9:1.4}; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
-      h1{font-size:${LANG==='ur'?23:18}px; font-weight:700; margin-bottom:2px; overflow-wrap:break-word; word-break:break-word;}
-      .org-name{font-size:${LANG==='ur'?19:15}px; font-weight:700; color:#123524; margin-bottom:2px; overflow-wrap:break-word; word-break:break-word;}
-      .sub{font-size:${LANG==='ur'?14:12}px; color:#4a402e; margin-bottom:16px; overflow-wrap:break-word; word-break:break-word;}
+      body{font-family:'Noto Nastaliq Urdu','Jameel Noori Nastaleeq','Inter',sans-serif; padding:22px; color:#1d160c; position:relative; line-height:${LANG==='ur'?1.55:1.4}; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+      h1{font-size:${LANG==='ur'?22:18}px; font-weight:700; line-height:1.45; margin:0 0 1px; overflow-wrap:break-word; word-break:break-word;}
+      .org-name{font-size:${LANG==='ur'?18:15}px; font-weight:700; line-height:1.45; color:#123524; margin:0 0 1px; overflow-wrap:break-word; word-break:break-word;}
+      .sub{font-size:${LANG==='ur'?13:12}px; line-height:1.45; color:#4a402e; margin-bottom:8px; overflow-wrap:break-word; word-break:break-word;}
       .block-label{font-size:12px; font-weight:700; color:#123524; margin:14px 0 4px; overflow-wrap:break-word; word-break:break-word;}
       /* table-layout:fixed (instead of auto) forces the browser to respect the page
          width no matter how long a single name/head label is — combined with
          word-break below, a very long name wraps inside its own cell instead of
          pushing the table (and the print margin) wider than the A4 page. */
-      table{width:100%; max-width:100%; border-collapse:collapse; font-size:${((LANG==='ur'?14.5:12)*fontScale).toFixed(1)}px; margin-bottom:14px; table-layout:fixed; page-break-inside:auto;}
+      table{width:100%; max-width:100%; border-collapse:collapse; font-size:${((LANG==='ur'?14.5:12)*fontScale).toFixed(1)}px; margin-bottom:8px; table-layout:fixed; page-break-inside:auto;}
       thead{display:table-header-group;}
       tr{page-break-inside:avoid; page-break-after:auto;}
-      th,td{border:1px solid #bdb48f; padding:${Math.max(3,5*fontScale).toFixed(1)}px ${Math.max(3,7*fontScale).toFixed(1)}px; text-align:center; white-space:normal; word-break:break-word; overflow-wrap:anywhere; hyphens:auto; font-weight:${LANG==='ur'?600:500}; line-height:${LANG==='ur'?1.85:1.4};}
+      th,td{border:1px solid #bdb48f; padding:${Math.max(2,3.5*fontScale).toFixed(1)}px ${Math.max(3,6*fontScale).toFixed(1)}px; text-align:center; white-space:normal; word-break:break-word; overflow-wrap:anywhere; hyphens:auto; font-weight:${LANG==='ur'?600:500}; line-height:${LANG==='ur'?1.55:1.4};}
       th{background:#eee0b6; font-weight:700;}
       tr.total-row td{background:#f0e9d2; font-weight:700;}
       .fin{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px;}
@@ -3750,7 +3750,7 @@ function printRoznamcha(){
   printReport(t('روزنامچہ','Daybook')+' — '+monthLabel(selectedMonth,LANG), roznamchaMonthHtml(selectedMonth), {landscapeRoz:true});
 }
 /* ---- Landscape print: copy of the paper daybook form ---- */
-const LS_ROWS_PER_PAGE = 14;
+const LS_ROWS_PER_PAGE = 11; /* صرف بیک اپ؛ اصل تعداد roznamchaLandscapeHtml میں ناپ کر نکلتی ہے */
 function lsNorm(s){ return String(s||'').replace(/[\u064B-\u065F\u0670\u200c\u200d\s]/g,'').replace(/[يى]/g,'ی').replace(/[ةۃ]/g,'ہ').replace(/ك/g,'ک').replace(/آ/g,'ا'); }
 const LS_LAZMI = [
   {ur:'تزکیہ اموال', en:'Tazkia Amwal', keys:['تزکیہاموال']},
@@ -3760,7 +3760,7 @@ const LS_LAZMI = [
   {ur:'جلسہ سالانہ', en:'Jalsa Salana', keys:['جلسہسالانہ','چندہجلسہسالانہ']}
 ];
 function lsLazmiIndex(h){ const n = lsNorm(h.ur); return LS_LAZMI.findIndex(c=>c.keys.includes(n)); }
-function roznamchaLandscapeHtml(month){
+function roznamchaLandscapeHtml(month, headHtml){
   const entries = DB.entries.filter(e=>e.month===month).sort((a,b)=>a.date.localeCompare(b.date));
   const hName = h => LANG==='ur' ? h.ur : h.en;
   // لازمی چندے: exactly the 4 compulsory heads (found by name in the heads list; column kept even if empty)
@@ -3771,26 +3771,30 @@ function roznamchaLandscapeHtml(month){
   const volu = used.map((h,i)=>({h,i})).sort((a,b)=>rank(a.h)-rank(b.h)||a.i-b.i).map(x=>x.h);
   const pairs = []; for(let i=0;i<volu.length;i+=2) pairs.push([volu[i], volu[i+1]||null]);
   const nCols = 5 + lazmi.length + pairs.length + 1;
+  const scale = nCols<=15 ? 1 : nCols<=19 ? 0.9 : nCols<=23 ? 0.8 : 0.7;
+  const fs = ((LANG==='ur'?13:12)*scale).toFixed(1);
   const monthTotal = entries.reduce((a,e)=>a+(e.cancelled?0:e.total),0);
   const amt = (e,h)=> !h ? '' : (e.amounts[h.id] ? fmtNum(e.amounts[h.id]) : (e.cancelled?'-':''));
   const sum = (list,h)=> h ? fmtNum(list.reduce((a,e)=>a+(e.cancelled?0:(e.amounts[h.id]||0)),0)) : '';
+  const NUMF = "'Inter','Noto Nastaliq Urdu',sans-serif", URF = "'Noto Nastaliq Urdu','Jameel Noori Nastaleeq','Inter',sans-serif";
   const css = `<style>
-    .ls table{width:100%;table-layout:fixed;border-collapse:collapse;margin-bottom:0;}
-    .ls th,.ls td{border:1.2px solid #222;padding:3px 2px;line-height:1.5;}
-    .ls th{background:#fff;font-weight:700;}
+    .ls-hd{display:flex;justify-content:space-between;align-items:center;gap:12px;font-family:${URF};font-size:${LANG==='ur'?15:13}px;line-height:1.5;font-weight:700;color:#000;margin:0 0 4px;}
+    .ls-hd b{font-size:1.15em;}
+    .ls table{width:100%;table-layout:fixed;border-collapse:collapse;margin:0;font-size:${fs}px;}
+    .ls th,.ls td{border:1.2px solid #222;padding:1px 2px;line-height:1.3;text-align:center;white-space:normal;word-break:break-word;overflow-wrap:anywhere;color:#000;font-family:${NUMF};font-weight:700;}
+    .ls th{background:#fff;font-family:${URF};line-height:1.55;font-weight:700;}
     .ls th.grp{font-size:1.08em;}
     .ls .pc{padding:0;}
-    .ls .pc > div{padding:3px 2px;min-height:1.7em;}
+    .ls .pc > div{padding:1px 2px;min-height:1.35em;}
     .ls .pc > div + div{border-top:1.2px solid #222;background:#e4e4e4;}
-    .ls td.nm{text-align:center;}
+    .ls tr:not(.total-row) td:nth-child(-n+4){white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:.94em;}
+    .ls td.nm{font-family:${URF};line-height:1.6;}
     .ls tr.total-row td{background:#f3f3f3;font-weight:700;}
+    .ls tr.total-row td:first-child{font-family:${URF};line-height:1.55;}
     .ls tr.total-row .pc > div + div{background:#e4e4e4;}
-    .ls .sub{display:block;font-size:.72em;font-weight:400;}
+    .ls .sub{display:block;font-size:.72em;font-weight:400;margin:0;}
   </style>`;
-  const pages = []; for(let i=0;i<entries.length;i+=LS_ROWS_PER_PAGE) pages.push(entries.slice(i,i+LS_ROWS_PER_PAGE));
-  if(!pages.length) pages.push([]);
-  let idx = 0;
-  const colgroup = `<colgroup><col style="width:3.2%"><col style="width:6.5%"><col style="width:4.6%"><col style="width:4.2%"><col style="width:13%">${'<col>'.repeat(lazmi.length+pairs.length)}<col style="width:6%"></colgroup>`;
+  const colgroup = `<colgroup><col style="width:3.2%"><col style="width:7.6%"><col style="width:4.6%"><col style="width:4.2%"><col style="width:11.9%">${'<col>'.repeat(lazmi.length+pairs.length)}<col style="width:6%"></colgroup>`;
   const head = `<thead>
     <tr><th rowspan="2">${t('نمبر','#')}</th><th rowspan="2">${t('تاریخ','Date')}</th><th rowspan="2">${t('رسید','Receipt')}</th><th rowspan="2">${t('کھاتہ','Acc.')}</th>
       <th rowspan="2">${t('نام معطی','Name')}<span class="sub">${t('وصیت نمبر / از طرف / ولدیت / زوجیت','Wasiyat no. / on behalf / parentage')}</span></th>
@@ -3800,34 +3804,60 @@ function roznamchaLandscapeHtml(month){
     <tr>${lazmi.map(x=>`<th>${LANG==='ur'?x.c.ur:x.c.en}</th>`).join('')}
       ${pairs.map(p=>`<th class="pc"><div>${hName(p[0])}</div><div>${p[1]?hName(p[1]):''}</div></th>`).join('')}</tr>
   </thead>`;
-  const body = pages.map((pe,pi)=>{
-    const last = pi===pages.length-1;
-    const rows = pe.map(e=>{
-      idx++;
-      const k = e.khataId ? DB.khatas.find(x=>x.id===e.khataId) : null;
-      const nm = k ? (LANG==='ur'?k.name_ur:k.name_en) : (e.manualName || t('نامعلوم','Unknown'));
-      return `<tr><td>${idx}</td><td>${e.date}</td><td>${e.receiptNo||'-'}</td><td>${k?k.number:'—'}</td><td class="nm">${kEsc(nm)}</td>
+  const rowHtml = (e,n)=>{
+    const k = e.khataId ? DB.khatas.find(x=>x.id===e.khataId) : null;
+    const nm = k ? (LANG==='ur'?k.name_ur:k.name_en) : (e.manualName || t('نامعلوم','Unknown'));
+    return `<tr><td>${n}</td><td>${e.date}</td><td>${e.receiptNo||'-'}</td><td>${k?k.number:'—'}</td><td class="nm">${kEsc(nm)}</td>
         ${lazmi.map(x=>`<td>${amt(e,x.head)}</td>`).join('')}
         ${pairs.map(p=>`<td class="pc"><div>${amt(e,p[0])}</div><div>${amt(e,p[1])}</div></td>`).join('')}
         <td>${entryTotalStr(e)}</td></tr>`;
-    }).join('');
-    const totRow = (label, list, total)=>`<tr class="total-row"><td colspan="5">${label}</td>
+  };
+  const totRow = (label, list, total)=>`<tr class="total-row"><td colspan="5">${label}</td>
         ${lazmi.map(x=>`<td>${sum(list,x.head)}</td>`).join('')}
         ${pairs.map(p=>`<td class="pc"><div>${sum(list,p[0])}</div><div>${sum(list,p[1])}</div></td>`).join('')}
         <td>${fmtNum(total)}</td></tr>`;
+  const rowsH = entries.map((e,i)=>rowHtml(e,i+1));
+  const lblPage = n => t('میزان پیج','Page total')+' ('+n+')', lblMonth = t('میزان (اس ماہ)','Total (this month)');
+
+  /* ---- ایک پیج پر کتنی رسیدیں آئیں گی: اصل اونچائی ناپ کر خودکار طے ہوتا ہے ---- */
+  let groups = null;
+  try{
+    const mm = 25.4/96, usable = (210-10)/mm*0.94, W = (297-12)/mm;
+    const box = document.createElement('div');
+    box.style.cssText = `position:absolute;left:-99999px;top:0;width:${W}px;visibility:hidden;direction:${LANG==='ur'?'rtl':'ltr'};font-family:${URF};`;
+    box.innerHTML = css + (headHtml||'') + `<div class="ls"><table>${colgroup}${head}<tbody>${rowsH.join('')}${totRow('x',entries,monthTotal)}${totRow('x',entries,monthTotal)}</tbody></table></div>`;
+    document.body.appendChild(box);
+    const hd = box.querySelector('.ls-hd'), hdH = hd ? hd.getBoundingClientRect().height+4 : 0;
+    const thH = box.querySelector('thead').getBoundingClientRect().height;
+    const trs = Array.from(box.querySelectorAll('tbody tr')).map(r=>r.getBoundingClientRect().height+0.6);
+    document.body.removeChild(box);
+    const n = entries.length, rh = trs.slice(0,n), T1 = trs[n]||24, T2 = trs[n+1]||24;
+    if(rh.every(h=>h>0) && thH>0){
+      groups = []; let cur = [], usedH = hdH+thH+T1;
+      rh.forEach((h,i)=>{ if(cur.length && usedH+h>usable){ groups.push(cur); cur=[]; usedH=thH+T1; } cur.push(i); usedH+=h; });
+      if(usedH+T2>usable && cur.length>1){ const lastIdx = cur.pop(); groups.push(cur); cur=[lastIdx]; }
+      groups.push(cur);
+    }
+  }catch(e){ groups = null; }
+  if(!groups){ groups = []; for(let i=0;i<entries.length;i+=11) groups.push(entries.slice(i,i+11).map((_,j)=>i+j)); }
+  if(!groups.length) groups = [[]];
+  const body = groups.map((idxs,pi)=>{
+    const last = pi===groups.length-1, pe = idxs.map(i=>entries[i]);
     const pageTotal = pe.reduce((a,e)=>a+(e.cancelled?0:e.total),0);
-    return `<div class="print-page" style="${last?'':'page-break-after:always;'}"><table>${colgroup}${head}<tbody>${rows}
-      ${totRow(t('میزان پیج','Page total')+' ('+pe.length+')', pe, pageTotal)}
-      ${last?totRow(t('میزان (اس ماہ)','Total (this month)'), entries, monthTotal):''}
+    return `<div class="print-page" style="${last?'':'page-break-after:always;'}"><table>${colgroup}${head}<tbody>${idxs.map(i=>rowsH[i]).join('')}
+      ${totRow(lblPage(pe.length), pe, pageTotal)}
+      ${last?totRow(lblMonth, entries, monthTotal):''}
       </tbody></table></div>`;
   }).join('');
   return {html: css+`<div class="ls">${body}</div>`, cols: nCols};
 }
 function printRoznamchaLandscape(){
-  const r = roznamchaLandscapeHtml(selectedMonth);
-  const scale = r.cols<=15 ? 1 : r.cols<=19 ? 0.88 : r.cols<=23 ? 0.76 : 0.66;
+  const title = t('روزنامچہ','Daybook')+' — '+monthLabel(selectedMonth,LANG);
+  const org = (DB.orgName||'').trim();
+  const headHtml = `<div class="ls-hd"><span>${kEsc(org)}</span><b>${title}</b><span>${new Date().toLocaleString(LANG==='ur'?'ur':'en-US')}</span></div>`;
+  const r = roznamchaLandscapeHtml(selectedMonth, headHtml);
   closeModal();
-  executePrint(t('روزنامچہ','Daybook')+' — '+monthLabel(selectedMonth,LANG), r.html, {orientation:'landscape', fontScale:scale});
+  executePrint(title, r.html, {orientation:'landscape', fontScale:1, margin:'5mm 6mm', customHead:headHtml});
 }
 function shareRoznamcha(){
   const monthEntries = DB.entries.filter(e=>e.month===selectedMonth).sort((a,b)=>a.date.localeCompare(b.date));
