@@ -3311,6 +3311,13 @@ function renderCashModal(){
   const A=cfSum(f.a), B=cfSum(f.b);
   showModal(`
     <h3>💵 ${t('تفصیلات کیش','Cash Details')}</h3>
+    <div class="toolbar" style="margin-bottom:10px;">
+      <button class="btn sm" id="cfSaveBtn" onclick="cfSaveForm()">💾 ${t('محفوظ کریں','Save')}</button>
+      <button class="btn outline sm" onclick="printCashForm()">🖨 ${t('پرنٹ','Print')}</button>
+      <button class="btn outline sm" onclick="shareCashForm()">📤 ${t('شیئر','Share')}</button>
+      <button class="btn outline sm" onclick="openCashSaved()">📂 ${t('محفوظ شدہ','Saved')} (${(DB.cashSaved||[]).length})</button>
+      <button class="btn outline sm" onclick="cfClear()">🗑 ${t('صاف','Clear')}</button>
+    </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <div style="flex:1;min-width:150px;"><label>${t('جماعت احمدیہ','Jamaat')}</label><input class="cf-in" type="text" value="${kEsc(f.jamaat)}" oninput="cfSet('x',0,'jamaat',this.value)"></div>
       <div style="flex:1;min-width:150px;"><label>${t('ماہ','Month')}</label><input class="cf-in" type="month" value="${cashFormMonth}" onchange="if(this.value){cashFormMonth=this.value;renderCashModal();}"></div>
@@ -3328,13 +3335,7 @@ function renderCashModal(){
       <div style="flex:1;min-width:150px;"><label>${t('امین حلقہ (نام)','Ameen Halqa (name)')}</label><input class="cf-in" type="text" value="${kEsc(f.ameen)}" oninput="cfSet('x',0,'ameen',this.value)"></div>
       <div style="flex:1;min-width:150px;"><label>${t('تاریخ','Date')}</label><input class="cf-in" type="date" value="${kEsc(f.sdate)}" onchange="cfSet('x',0,'sdate',this.value)"></div>
     </div>
-    <div class="toolbar" style="margin-top:12px;">
-      <button class="btn sm" id="cfSaveBtn" onclick="cfSaveForm()">💾 ${t('محفوظ کریں','Save')}</button>
-      <button class="btn outline sm" onclick="printCashForm()">🖨 ${t('پرنٹ','Print')}</button>
-      <button class="btn outline sm" onclick="shareCashForm()">📤 ${t('شیئر','Share')}</button>
-      <button class="btn outline sm" onclick="openCashSaved()">📂 ${t('محفوظ شدہ','Saved')} (${(DB.cashSaved||[]).length})</button>
-      <button class="btn outline sm" onclick="cfClear()">🗑 ${t('صاف','Clear')}</button>
-    </div>`);
+    `);
 }
 function cashFormPrintHtml(fo, mo){
   const f = fo || cashFormGet(cashFormMonth); const mon = mo || cashFormMonth; const A=cfSum(f.a), B=cfSum(f.b);
@@ -4262,6 +4263,7 @@ function renderKhataModal(editing, k, nextNum, editId){
     <label>${t('Relation (English)','Relation (English)')}</label><input id="kRelEn" type="text" placeholder="S/O ..." value="${editing?(k.rel_en||''):''}">
     <label>${t('علاقہ','Area')}</label><input id="kArea" type="text" value="${editing?(k.area||''):''}">
     <label>${t('فون (اختیاری)','Phone (optional)')}</label><input id="kPhone" type="tel" value="${editing?(k.phone||''):''}">
+    <label>${t('تاریخ پیدائش','Date of Birth')}</label><input id="kDob" type="date" value="${editing?(k.dob||''):''}">
     <label>${t('وصیت نمبر','Wasiyat No.')}</label><input id="kWasiyat" type="text" value="${editing?(k.wasiyatNo||''):''}">
     <label>${t('تنظیم','Organization')}</label>
     <select id="kTanzeem">
@@ -4306,6 +4308,7 @@ function saveKhata(editId){
     area: document.getElementById('kArea').value.trim(),
     phone: document.getElementById('kPhone').value.trim(),
     wasiyatNo: document.getElementById('kWasiyat').value.trim(),
+      dob: document.getElementById('kDob').value,
     tanzeem: document.getElementById('kTanzeem').value,
     incomeSource: (khataDraft.incomeSource||'').trim(),
     prevBalanceByHead: prevByHead,
@@ -9055,7 +9058,7 @@ function shKName(id){ var k=shK(id); return k?(k.name_ur||k.name_en):'—'; }
 function shKLabel(k){ return k.number+' — '+(k.name_ur||k.name_en); }
 function shCalc(kind){
   var S=SH(),p=S[kind],hd=shHead(kind),R={},V={},mem=S.list.filter(function(m){return m.kind===kind;});
-  mem.forEach(function(m){R[m.id]={budget:+m.budget||0,paid:0,parts:[]};});
+  mem.forEach(function(m){R[m.id]={budget:nbDue(m),paid:0,parts:[]};});
   Array.from(new Set(mem.map(function(m){return m.via;}))).filter(Boolean).forEach(function(v){
     var ms=mem.filter(function(m){return m.via===v;});
     var rec=hd?DB.entries.filter(function(e){return e.khataId===v&&!e.cancelled&&e.date>=p.from&&e.date<=p.to&&(e.amounts[hd.id]||0)>0;}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;}):[];
@@ -9063,7 +9066,7 @@ function shCalc(kind){
     rec.forEach(function(e){ var a=e.amounts[hd.id]; got+=a;
       while(a>0&&mi<ms.length){ var r=R[ms[mi].id],need=r.budget-r.paid; if(need<=0){mi++;continue;}
         var x=Math.min(need,a); r.paid+=x; a-=x; r.parts.push({date:e.date,no:e.receiptNo||'',amt:x}); if(r.paid>=r.budget) mi++; } });
-    var b=ms.reduce(function(s,m){return s+(+m.budget||0);},0);
+    var b=ms.reduce(function(s,m){return s+nbDue(m);},0);
     V[v]={got:got,budget:b,n:ms.length,paid:Math.min(got,b),excess:Math.max(0,got-b)};
   });
   mem.filter(function(m){return !m.via;}).forEach(function(m){ var r=R[m.id]; DB.entries.forEach(function(e){ if(e.cancelled||!hd||!e.smNo||String(e.smNo)!==String(m.no)||e.date<p.from||e.date>p.to) return; var a=e.amounts[hd.id]||0; if(a>0){ r.paid+=a; r.parts.push({date:e.date,no:e.receiptNo||'',amt:a}); } }); V['~'+m.id]={got:r.paid,budget:r.budget,n:1,paid:r.paid,excess:Math.max(0,r.paid-r.budget)}; });
@@ -9077,7 +9080,7 @@ function shRows(kind,f){
   rows.c=c; return rows;
 }
 function shDafList(){ var s=SHDAF.slice(); SH().list.forEach(function(m){ if(m.daftar&&s.indexOf(m.daftar)<0) s.push(m.daftar); }); return s; }
-function shSyncBudget(via,kind){ var k=shK(via),hd=shHead(kind); if(!k||!hd) return; var sum=SH().list.filter(function(m){return m.kind===kind&&m.via===via;}).reduce(function(s,m){return s+(+m.budget||0);},0); if(!k.budgetByHead) k.budgetByHead={}; var old=+k.budgetByHead[hd.id]||0; k.budgetByHead[hd.id]=sum; k.budgetYear=(+k.budgetYear||0)+sum-old; }
+function shSyncBudget(via,kind){ var k=shK(via),hd=shHead(kind); if(!k||!hd) return; var sum=SH().list.filter(function(m){return m.kind===kind&&m.via===via;}).reduce(function(s,m){return s+nbDue(m);},0); if(!k.budgetByHead) k.budgetByHead={}; var old=+k.budgetByHead[hd.id]||0; k.budgetByHead[hd.id]=sum; k.budgetYear=(+k.budgetYear||0)+sum-old; }
 function openShamileenForm(k){ SH_KIND=k; shForm(); }
 function shGKey(m){ return m.via||('~'+m.id); }
 function shGName(v){ if(v.charAt(0)==='~'){ var m=SH().list.find(function(x){return '~'+x.id===v;}); return 'براہ راست — '+(m?m.name:''); } return shKName(v); }
@@ -9101,10 +9104,10 @@ function renderShamileen(){
     rs.map(function(r,i){return '<tr><td>'+(i+1)+'</td><td class="l">'+kEsc(r.m.name)+'</td><td>'+kEsc(r.m.father||'')+'</td><td>'+kEsc(r.m.no||'')+'</td><td>'+kEsc(r.m.daftar||'')+'</td><td>'+kEsc(r.m.tanzeem||'')+'</td><td>'+fmtNum(r.budget)+'</td><td>'+fmtNum(r.paid)+'</td><td>'+fmtNum(r.bal)+'</td>'+
       '<td><button class="ab" title="کھاتہ" onclick="shView(\''+r.m.id+'\')">👁</button><button class="ab" title="ترمیم" onclick="shForm(\''+r.m.id+'\')">✏️</button><button class="ab" title="حذف" onclick="shDel(\''+r.m.id+'\')">🗑</button></td></tr>';}).join('')+'</tbody></table></div>'; }).join('');
   showModal('<h3>🤝 '+SHK[k]+' — شاملین کی فہرست</h3>'+
-   '<div class="pill-row" style="flex-wrap:wrap"><button class="pill '+(k==='tj'?'active':'')+'" onclick="SH_KIND=\'tj\';renderShamileen()">تحریک جدید</button><button class="pill '+(k==='wj'?'active':'')+'" onclick="SH_KIND=\'wj\';renderShamileen()">وقف جدید</button></div>'+
+   '<div class="pill-row" style="flex-wrap:wrap"><button class="pill '+(k==='tj'?'active':'')+'" onclick="SH_KIND=\'tj\';renderShamileen()">تحریک جدید</button><button class="pill '+(k==='wj'?'active':'')+'" onclick="SH_KIND=\'wj\';renderShamileen()">وقف جدید</button></div>'+nbSumBox(k)+
    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px"><b>'+shYearLbl(k)+'</b><span>مدت:</span><input type="date" style="width:auto" value="'+p.from+'" onchange="SH()[SH_KIND].from=this.value;saveDB();renderShamileen()"><span>→</span><input type="date" style="width:auto" value="'+p.to+'" onchange="SH()[SH_KIND].to=this.value;saveDB();renderShamileen()"></div>'+
-   '<div class="sh-tiles">'+tile(all.length,'کل شاملین')+tile(fmtNum(shSum(all,'budget')),'کل وعدہ')+tile(fmtNum(shSum(all,'paid')),'کل وصولی')+tile(fmtNum(shSum(all,'bal')),'کل بقایا','due')+'</div>'+
-   '<div class="sh-tiles"><div class="sh-tile"><span>ٹارگٹ مرکز</span><input type="number" style="text-align:center;font-weight:700" value="'+(p.target||'')+'" onchange="SH()[SH_KIND].target=+this.value||0;saveDB();renderShamileen()"></div>'+tile(fmtNum(shSum(all,'budget')),'وعدہ')+tile(fmtNum(shSum(all,'paid')),'وصولی')+tile(fmtNum((p.target||0)>0?(p.target-shSum(all,'paid')):shSum(all,'bal')),(p.target||0)>0?'بقایا (ٹارگٹ کے حساب سے)':'بقایا','due')+'</div>'+
+   '<div class="sh-tiles">'+tile(all.length,'کل شاملین')+tile(fmtNum(shSum(all,'budget')),'کل وعدہ')+(k==='wj'?nbTiles():'')+(k==='wj'?nbTile(fmtNum(shSum(all,'paid')),'کل وصولی','linear-gradient(135deg,#3567a8,#5590d6)')+nbTile(fmtNum(shSum(all,'bal')),'کل بقایا','linear-gradient(135deg,#a8364a,#d65a6e)'):tile(fmtNum(shSum(all,'paid')),'کل وصولی')+tile(fmtNum(shSum(all,'bal')),'کل بقایا','due'))+'</div>'+
+   '<div class="sh-tiles"><div class="sh-tile"><span>ٹارگٹ مرکز</span><input type="number" style="text-align:center;font-weight:700" value="'+(p.target||'')+'" onchange="SH()[SH_KIND].target=+this.value||0;saveDB();renderShamileen()"></div>'+(k==='wj'?nbAdultRow(all,+p.target||0):tile(fmtNum(shSum(all,'budget')),'وعدہ')+tile(fmtNum(shSum(all,'paid')),'وصولی')+tile(fmtNum((p.target||0)>0?(p.target-shSum(all,'paid')):shSum(all,'bal')),(p.target||0)>0?'بقایا (ٹارگٹ کے حساب سے)':'بقایا','due'))+'</div>'+
    '<div class="toolbar"><button class="btn sm" onclick="shForm()">➕ نیا شامل '+SHK[k]+'</button><button class="btn outline sm" onclick="openShReport()">📊 رپورٹ</button><button class="btn outline sm" onclick="shPrintList()">🖨 پرنٹ</button>'+
    '<input type="text" style="flex:1;min-width:160px" placeholder="نام / بذریعہ / بجٹ نمبر سے تلاش" value="'+kEsc(SH_Q)+'" onchange="SH_Q=this.value;renderShamileen()"></div>'+
    (body||'<div class="empty">ابھی کوئی شامل درج نہیں — «➕ نیا شامل» دبائیں۔ رقم روزنامچہ میں بذریعہ فرد کے کھاتے میں رسید لکھنے پر خود شاملین میں ترتیب وار تقسیم ہو جائے گی۔</div>'));
@@ -9130,15 +9133,16 @@ function renderShForm(msg){
    '<div class="row2"><div><label>بجٹ نمبر</label><input type="text" value="'+kEsc(d.no)+'" oninput="SH_D.no=this.value"></div>'+
    '<div><label>دفتر (اختیاری — خود لکھیں)</label><input type="text" list="shDafList" value="'+kEsc(d.daftar)+'" oninput="SH_D.daftar=this.value"><datalist id="shDafList">'+shDafList().map(function(x){return '<option value="'+kEsc(x)+'">';}).join('')+'</datalist></div>'+
    '<div><label>تنظیم</label><select onchange="SH_D.tanzeem=this.value"><option value="">—</option>'+SHTAN.map(function(x){return '<option '+(d.tanzeem===x?'selected':'')+'>'+x+'</option>';}).join('')+'</select></div>'+
-   '<div><label>سالانہ بجٹ</label><input type="number" inputmode="numeric" value="'+kEsc(d.budget)+'" oninput="SH_D.budget=this.value"></div><div><label>اضافی بجٹ (اختیاری)</label><input type="number" inputmode="numeric" value="'+kEsc(d.extra||'')+'" oninput="SH_D.extra=this.value"></div></div>'+
-   '<button class="btn block" style="margin-top:12px" onclick="shSave()">محفوظ کریں'+(d.edit?'':' (اگلا شامل لکھیں)')+'</button>'+
+   '<div><label>'+(d.kind==='wj'?'وعدہ بالغان':'سالانہ وعدہ')+'</label><input type="number" inputmode="numeric" value="'+kEsc(d.budget)+'" oninput="SH_D.budget=this.value"></div>'+(d.kind==='wj'?'<div><label>وعدہ اطفال</label><input type="number" inputmode="numeric" value="'+kEsc(d.atf||'')+'" oninput="SH_D.atf=this.value"></div><div><label>اضافی بجٹ کی مد</label><select onchange="SH_D.exHead=this.value"><option value="">— منتخب کریں —</option>'+['نگر پارکر','بالغان','اطفال'].map(function(x){return '<option'+(d.exHead===x?' selected':'')+'>'+x+'</option>';}).join('')+'</select></div>':'')+'<div><label>اضافی بجٹ (اختیاری)</label><input type="number" inputmode="numeric" value="'+kEsc(d.extra||'')+'" oninput="SH_D.extra=this.value"></div></div>'+
+   '<div class="row2"><div><label>تاریخ پیدائش</label><input type="date" value="'+kEsc(d.dob||'')+'" onchange="SH_D.dob=this.value"></div>'+(d.kind==='wj'?'<div><label>وعدہ نگر پارکر</label><input type="number" inputmode="numeric" value="'+kEsc(d.tp||'')+'" oninput="SH_D.tp=this.value"></div><div><label>معاونین خصوصی</label><select onchange="SH_D.khas=this.value">'+['','صف اول','صف دوم'].map(function(x){return '<option value="'+x+'"'+((d.khas||'')===x?' selected':'')+'>'+(x||'—')+'</option>';}).join('')+'</select></div>':'')+'</div>'+
+    '<button class="btn block" style="margin-top:12px" onclick="shSave()">محفوظ کریں'+(d.edit?'':' (اگلا شامل لکھیں)')+'</button>'+
    '<button class="btn outline block" style="margin-top:8px" onclick="renderShamileen()">اندراج مکمل — فہرست دیکھیں</button>');
 }
 function shSave(){
   var d=SH_D; if(d.via&&!shK(d.via)){ alert('بذریعہ: فہرست میں سے موجودہ کھاتہ منتخب کریں'); return; }
   if(!d.via){ var sn=String(d.no||'').trim(); if(!sn){ alert('بذریعہ کے بغیر اندراج میں بجٹ نمبر لازم ہے'); return; } if(SH().list.some(function(m){return m.id!==d.id&&m.kind===d.kind&&!m.via&&String(m.no).trim()===sn;})){ alert('یہ بجٹ نمبر پہلے سے موجود ہے'); return; } }
   if(!String(d.name).trim()){ alert('شامل کا نام لکھیں'); return; }
-  var S=SH(), rec={kind:d.kind,via:d.via,name:String(d.name).trim(),father:String(d.father||'').trim(),no:String(d.no||'').trim(),daftar:d.daftar,tanzeem:d.tanzeem,budget:+d.budget||0,extra:+d.extra||0};
+  var S=SH(), rec={kind:d.kind,via:d.via,name:String(d.name).trim(),father:String(d.father||'').trim(),no:String(d.no||'').trim(),daftar:d.daftar,tanzeem:d.tanzeem,budget:+d.budget||0,extra:+d.extra||0,atf:+d.atf||0,exHead:d.exHead||'',dob:d.dob||'',tp:+d.tp||0,khas:d.khas||''};
   if(d.edit){ var mo=S.list.find(function(x){return x.id===d.id;}),ov=mo.via,okd=mo.kind; Object.assign(mo,rec); shSyncBudget(ov,okd); shSyncBudget(rec.via,rec.kind); saveDB(); SH_KIND=d.kind; renderShamileen(); return; }
   rec.id=uid('sh'); S.list.push(rec); shSyncBudget(rec.via,rec.kind); saveDB();
   SH_LAST={via:d.via,daftar:d.daftar,tanzeem:d.tanzeem,budget:d.budget};
@@ -9190,7 +9194,7 @@ function renderShReport(){
    '<div class="row2"><div><label>رپورٹ</label><select onchange="SHR.type=this.value;renderShReport()">'+SHR_TYPES.map(function(x){return '<option value="'+x[0]+'" '+(R.type===x[0]?'selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
    '<div><label>بذریعہ</label>'+sel('via',vias,'تمام')+'</div><div><label>دفتر</label>'+sel('daf',shDafList().map(function(x){return [x,x];}),'تمام')+'</div><div><label>تنظیم</label>'+sel('tan',SHTAN.map(function(x){return [x,x];}),'تمام')+'</div></div>'+
    (R.type==='ram'?'<div style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><b>رمضان المبارک کی مدت:</b><input type="date" style="width:auto" value="'+shRam(R.kind,'rf')+'" onchange="SH()[SHR.kind].rf=this.value;saveDB();renderShReport()"><span>→</span><input type="date" style="width:auto" value="'+shRam(R.kind,'rt')+'" onchange="SH()[SHR.kind].rt=this.value;saveDB();renderShReport()"></div>':'')+
-   '<div class="toolbar" style="margin-top:10px"><button class="btn sm" onclick="printReport(shRTitle(),shReportHtml())">🖨 پرنٹ / PDF / Excel</button><button class="btn outline sm" onclick="renderShamileen()">↩ شاملین فہرست</button></div>'+
+   '<div class="toolbar" style="margin-top:10px"><button class="btn sm" onclick="printReport(shRTitle(),shReportHtml())">🖨 پرنٹ / PDF / Excel</button><button class="btn sm" onclick="nbCopy(SHR.kind)">📄 موجودہ بجٹ کاپی</button><button class="btn outline sm" onclick="renderShamileen()">↩ شاملین فہرست</button></div>'+
    '<div class="tbl-wrap" style="max-height:none">'+shReportHtml()+'</div>');
 }
 /* ---- اسم وار: تحریک جدید / وقف جدید کے ساتھ کالم منتخب ---- */
@@ -9580,7 +9584,7 @@ function lzHeaderHtml(){ var m=lzMeta(); return '<div style="text-align:center;f
 function openLazmi(){ renderLazmi(); }
 function renderLazmi(){
   var m=lzMeta(),inp=function(k,l){return '<label class="lz-f"><span>'+l+'</span><input type="text" value="'+kEsc(m[k])+'" oninput="lzMeta().'+k+'=this.value;saveDB()"></label>';};
-  showModal('<h3>📋 بجٹ لازمی چندہ جات — فارم تشخیص آمد</h3><div class="lz-note">کھاتہ جات میں درج سالانہ واجب چندہ سے آمدنی خود بنتی ہے: حصہ آمد ← 1/10، چندہ عام / حصہ آمد بشرح عام ← 1/16، جلسہ سالانہ ← سالانہ آمد کا 1/120۔</div>'+
+  showModal('<h3>📋 بجٹ لازمی چندہ جات — فارم تشخیص آمد</h3><div class="toolbar"><button class="btn sm" onclick="nbCopy(\'lz\')">📄 موجودہ بجٹ کاپی</button><button class="btn outline sm" onclick="NB.cur=false;nbOpen(\'lz\')">🗓 نیا سال فارم</button><button class="btn outline sm" onclick="openTashkhees()">📝 تشخیص آمد جماعتی چندہ جات</button></div><div class="lz-note">کھاتہ جات میں درج سالانہ واجب چندہ سے آمدنی خود بنتی ہے: حصہ آمد ← 1/10، چندہ عام / حصہ آمد بشرح عام ← 1/16، جلسہ سالانہ ← سالانہ آمد کا 1/120۔</div>'+
    '<div class="lz-meta"><b>'+lzPeriod()+'</b><span>جماعت: '+kEsc(DB.orgName||'—')+'</span>'+inp('post','ڈاکخانہ')+inp('tehsil','تحصیل')+inp('district','ضلع')+'</div>'+
    '<div class="tbl-wrap" style="max-height:62vh;overflow:auto;margin-top:8px">'+lzTable()+'</div>'+
    '<div class="toolbar"><button class="btn outline sm" onclick="lzPrint()">🖨 پرنٹ</button><button class="btn outline sm" onclick="lzShare()">📤 شیئر</button><button class="btn outline sm" onclick="downloadReportCsv(\'فارم تشخیص آمد\',lzHeaderHtml()+lzTable())">📊 Excel</button></div>');
@@ -9662,6 +9666,104 @@ function fsLazmiPanel(){
 }
 (function(){ var _d3=renderDashboard; renderDashboard=function(){ var h=_d3(),i=h.lastIndexOf('</div>'); return h.slice(0,i)+fsLazmiPanel()+h.slice(i); }; })();
 
+</script>
+<script>
+/* ================= مد وار خرچ رپورٹ + نیا سال بجٹ فارم ================= */
+var NB={mw:'',type:'',yr:{}};
+var NBCSS='<style>.nb{width:100%;border-collapse:collapse;font-size:12px}.nb th,.nb td{border:1px solid #333;padding:3px 4px;text-align:center;height:26px}.nb th{background:#eee}.nb td.nm{text-align:start}.nb-h{text-align:center;font-weight:700;margin:4px 0}.nb-pg{page-break-after:always;break-after:page}.nb-pg:last-child{page-break-after:auto;break-after:auto}</style>';
+function nbBtns(p,s){return '<div class="toolbar" style="margin-bottom:8px"><button class="btn sm" onclick="'+p+'">🖨 پرنٹ</button> <button class="btn outline sm" onclick="'+s+'">📤 شیئر</button></div>';}
+/* مد وار خرچ */
+function mwRows(){return DB.expenses.filter(function(e){return !NB.mw||e.month===NB.mw;}).map(function(e){var h=DB.expenseHeads.find(function(x){return x.id===e.headId;});return {e:e,m:e.month,h:h?(h.ur||h.en):'-'};}).sort(function(a,b){return a.m.localeCompare(b.m)||a.h.localeCompare(b.h)||a.e.date.localeCompare(b.e.date);});}
+function mwTable(){var R=mwRows(),g=[],T=0;if(!R.length)return '<div class="empty">کوئی خرچ درج نہیں</div>';
+ R.forEach(function(r){var x=g[g.length-1];if(!x||x.m!==r.m||x.h!==r.h){x={m:r.m,h:r.h,l:[],s:0};g.push(x);}x.l.push(r.e);x.s+=+r.e.amount||0;T+=+r.e.amount||0;});
+ var h=NBCSS+'<table class="nb"><thead><tr><th>نمبر شمار</th><th>ماہ</th><th>مد</th><th>تفصیل</th><th>خرچ</th><th>ٹوٹل</th></tr></thead><tbody>',n=0;
+ g.forEach(function(x){x.l.forEach(function(e,i){var d=[e.billNo?'بل نمبر '+e.billNo:'',e.detail||''].filter(Boolean).join(' — ');h+='<tr><td>'+(++n)+'</td><td>'+monthLabel(x.m,'ur')+'</td><td>'+kEsc(x.h)+'</td><td class="nm">'+kEsc(d||'-')+'</td><td>'+fmtNum(+e.amount||0)+'</td>'+(i?'':'<td rowspan="'+x.l.length+'"><b>'+fmtNum(x.s)+'</b></td>')+'</tr>';});});
+ return h+'<tr><th colspan="4">کل میزان</th><th>'+fmtNum(T)+'</th><th>'+fmtNum(T)+'</th></tr></tbody></table>';}
+function openMadwarKharch(){var ms=Array.from(new Set(DB.expenses.map(function(e){return e.month;}))).sort();
+ showModal('<h3>📊 مد وار خرچ</h3><select onchange="NB.mw=this.value;openMadwarKharch()"><option value="">تمام ماہ</option>'+ms.map(function(m){return '<option value="'+m+'"'+(m===NB.mw?' selected':'')+'>'+monthLabel(m,'ur')+'</option>';}).join('')+'</select>'+nbBtns('mwPrint()','mwShare()')+'<div class="tbl-wrap">'+mwTable()+'</div>');}
+function mwPrint(){executePrint('مد وار خرچ',mwTable(),{orientation:'portrait',watermark:false});}
+function mwShare(){shareReport('مد وار خرچ',mwRows().map(function(r,i){return (i+1)+'. '+monthLabel(r.m,'ur')+' — '+r.h+' — '+(r.e.detail||'')+' — '+fmtNum(+r.e.amount||0);}).join('\n'));}
+/* نیا سال بجٹ */
+var NBT={lz:'لازمی چندہ جات',tj:'تحریک جدید',wj:'وقف جدید بالغان',at:'وقف جدید اطفال'};
+function nbYear(t){if(NB.cur){if(t==='lz')return '20'+(DB.fiscalYear||'').split('-').join('-20');var a0=+SH()[t==='tj'?'tj':'wj'].from.slice(0,4);return t==='tj'?a0+'-'+(a0+1):String(a0);}if(NB.yr[t])return NB.yr[t];var y=new Date().getFullYear();if(t==='lz'){var f=parseInt((DB.fiscalYear||'').split('-')[0],10);f=f?2000+f+1:y+1;return f+'-'+(f+1);}if(t==='tj'){var a=+SH().tj.from.slice(0,4);return a+'-'+(a+1);}return String(+SH().wj.from.slice(0,4)+1);}
+function nbList(t){return SH().list.filter(function(m){if(t==='tj')return m.kind==='tj';var c=m.tanzeem==='طفل'||m.tanzeem==='ناصرات';return m.kind==='wj'&&(t==='at'?c||nbC(m)>0:!c);});}
+function nbChild(m){return m.tanzeem==='طفل'||m.tanzeem==='ناصرات';}
+function nbEx(m,h){return (m.exHead||(nbChild(m)?'اطفال':'بالغان'))===h?(+m.extra||0):0;}
+function nbA(m){return (nbChild(m)?0:+m.budget||0)+nbEx(m,'بالغان');}
+function nbC(m){return (nbChild(m)?+m.budget||0:0)+(+m.atf||0)+nbEx(m,'اطفال');}
+function nbT(m){return (+m.tp||0)+nbEx(m,'نگر پارکر');}
+function nbDue(m){return m.kind==='wj'?nbA(m)+nbC(m):+m.budget||0;}
+function nbPrev(m){return NB.ft==='at'?nbC(m):NB.ft==='wj'?nbA(m):(+m.budget||0)+(+m.extra||0);}
+function nbName(m){return kEsc(m.name)+(m.father?' — '+kEsc(m.father):'');}
+function nbPages(list,size,head,row,foot,top){var h='',p=Math.max(1,Math.ceil(list.length/size));for(var i=0;i<p;i++){var part=list.slice(i*size,(i+1)*size),r='';for(var j=0;j<size;j++)r+=row(part[j],i*size+j+1);h+='<div class="nb-pg">'+top(i,p)+'<table class="nb"><thead>'+head+'</thead><tbody>'+r+(foot?foot(part):'')+'</tbody></table><div style="display:flex;justify-content:space-between;margin-top:18px"><span>دستخط سیکرٹری ____________</span><span>صفحہ '+(i+1)+' از '+p+'</span><span>دستخط صدر جماعت ____________</span></div></div>';}return h;}
+function nbE(n){return new Array(n+1).join('<td></td>');}
+function nbSum(l){return l.reduce(function(s,m){return s+nbPrev(m);},0);}
+function nbForm(t){NB.ft=t;var y=nbYear(t),J=kEsc(DB.orgName||''),T=function(x){return '<div class="nb-h">'+x+'</div>';},who='<div class="nb-h">جماعت: '+J+' &nbsp; ضلع: ________ &nbsp; صدر/امیر: ________ &nbsp; سیکرٹری: ________</div>';
+ if(t==='lz'){var L=DB.khatas.slice().sort(function(a,b){return a.number-b.number;});
+  return NBCSS+nbPages(L,18,'<tr><th>نمبر شمار</th><th>نام ولدیت / زوجیت</th><th>ذرائع آمد</th><th>موصی / غیر موصی</th><th>شرح</th><th>ماہوار آمد</th><th>سالانہ آمد</th><th>ماہوار چندہ</th><th>سالانہ چندہ</th><th>جلسہ سالانہ</th><th>کیفیت</th></tr>',function(k,n){if(!k)return '<tr><td>'+n+'</td>'+nbE(10)+'</tr>';var w=!!k.wasiyatNo;return '<tr><td>'+n+'</td><td class="nm">'+kEsc(k.name_ur||k.name_en)+' '+kEsc(k.rel_ur||'')+'</td><td>'+kEsc(k.incomeSource||'')+'</td><td>'+(w?'موصی':'غیر موصی')+'</td><td>'+(w?'1/10':'1/16')+'</td>'+nbE(6)+'</tr>';},null,function(){return T('بجٹ لازمی چندہ جات — سال '+y)+T('جماعت: '+J);});}
+ var L2=nbList(t);
+ if(t==='tj')return NBCSS+nbPages(L2,15,'<tr><th rowspan="2">کوڈ / نمبر شمار</th><th>اسماء وعدہ کنندگان</th><th rowspan="2">جنس</th><th rowspan="2">تاریخ پیدائش</th><th rowspan="2">دفتر</th><th rowspan="2">تنظیم</th><th rowspan="2">مجموعی وعدہ سال گزشتہ</th><th rowspan="2">نیا وعدہ</th><th rowspan="2">تفصیل وصولی<br>از نومبر تا اکتوبر</th><th rowspan="2">میزان وصولی</th></tr><tr><th>ولدیت / زوجیت</th></tr>',function(m,n){if(!m)return '<tr><td>'+n+'</td>'+nbE(9)+'</tr>';var s=/لجنہ|ناصرات/.test(m.tanzeem)?'ع':(/خدام|انصار|طفل/.test(m.tanzeem)?'م':'');return '<tr><td>'+kEsc(m.no||'')+'<br>'+n+'</td><td class="nm">'+kEsc(m.name)+'<br><small>'+kEsc(m.father||'')+'</small></td><td>'+s+'</td><td>'+nbDob(m)+'</td><td>'+kEsc(m.daftar||'')+'</td><td>'+kEsc(m.tanzeem||'')+'</td>'+(NB.cur?'<td></td><td>'+fmtNum(nbPrev(m))+'</td>'+nbE(2):'<td>'+fmtNum(nbPrev(m))+'</td>'+nbE(3))+'</tr>';},function(p){return '<tr><th colspan="6">میزان صفحہ ہذا</th>'+(NB.cur?'<th></th><th>'+fmtNum(nbSum(p))+'</th>':'<th>'+fmtNum(nbSum(p))+'</th><th></th>')+'<th></th><th></th></tr>';},function(){return T('کھاتہ وعدہ کنندگان تحریک جدید سال '+y)+T('جماعت: '+J+' &nbsp; ضلع: ________');});
+ var at=t==='at';
+ var tp=L2.reduce(function(x,m){return x+nbT(m);},0),tn=L2.filter(function(m){return nbT(m)>0;}).length,kh=function(v){return L2.filter(function(m){return m.khas===v;}).length;};
+ function sr(labels,vals,n){return labels.map(function(x){return '<tr><th>'+x+'</th>'+(x===(NB.cur?'سال رواں':'سال گزشتہ')?vals:nbE(n))+'</tr>';}).join('');}
+ var sum=at?'<table class="nb"><tr><th></th><th>شاملین</th><th>وعدہ</th><th>وصولی</th><th>تعداد ننھے مجاہدین</th><th>تعداد ننھی مجاہدات</th></tr>'+sr(['سال گزشتہ','سال رواں','صرف ناصرات','سات سال سے کم عمر بچے / بچیاں'],'<td>'+L2.length+'</td><td>'+fmtNum(nbSum(L2))+'</td>'+nbE(3),5)+'</table>'
+  :'<table class="nb"><tr><th rowspan="2">سال</th><th colspan="4">بالغان</th><th colspan="3">امداد مراکز تھرپارکر</th><th colspan="2">معاونین خصوصی</th></tr><tr><th>ٹارگٹ</th><th>شاملین</th><th>وعدہ</th><th>وصولی</th><th>شاملین</th><th>وعدہ</th><th>وصولی</th><th>صف اول</th><th>صف دوم</th></tr>'+sr(['سال گزشتہ','سال رواں','مرحومین','لجنہ سال رواں','مرحومین لجنہ'],'<td></td><td>'+L2.length+'</td><td>'+fmtNum(nbSum(L2))+'</td><td></td><td>'+tn+'</td><td>'+fmtNum(tp)+'</td><td></td><td>'+kh('صف اول')+'</td><td>'+kh('صف دوم')+'</td>',9)+'</table>';
+ var per='<th>جنوری تا اپریل</th><th>مئی تا اگست</th><th>ستمبر تا دسمبر</th>';
+ var head='<tr><th rowspan="2">نمبر شمار</th><th rowspan="2">نام مع ولدیت</th><th rowspan="2">تنظیم</th>'+(at?'<th rowspan="2">عمر</th><th colspan="2">تفصیل وعدہ جات</th>':'<th colspan="5">تفصیل وعدہ جات</th>')+'<th colspan="3">تفصیل وصولی سال رواں</th></tr><tr><th>وعدہ سال گزشتہ</th><th>وعدہ سال رواں</th>'+(at?'':'<th>وعدہ سال گزشتہ تھرپارکر</th><th>وعدہ سال رواں تھرپارکر</th><th>وصولی تھرپارکر</th>')+per+'</tr>';
+ return NBCSS+nbPages(L2,at?15:12,head,function(m,n){var v=m?fmtNum(nbPrev(m)):'',t2=m&&nbT(m)?fmtNum(nbT(m)):'',pl=NB.cur?'<td></td><td>'+v+'</td>':'<td>'+v+'</td><td></td>';return '<tr><td>'+n+'</td><td class="nm">'+(m?nbName(m):'')+'</td><td>'+(m?kEsc(m.tanzeem||''):'')+'</td>'+(at?'<td>'+(m?nbAge(m):'')+'</td>'+pl+nbE(3):pl+(NB.cur?'<td></td><td>'+t2+'</td>':'<td>'+t2+'</td><td></td>')+nbE(4))+'</tr>';},function(p){var tot='<th>'+fmtNum(nbSum(p))+'</th>';return '<tr><th colspan="'+(at?4:3)+'">میزان</th>'+(NB.cur?'<td></td>'+tot:tot+'<td></td>')+nbE(at?3:6)+'</tr>';},function(i){return T('فارم وعدہ جات چندہ وقف جدید '+(at?'دفتر اطفال':'بالغان')+' سال '+y)+who+(i?'':sum+'<br>');});}
+function openNewBudget(){NB.type='';showModal('<h3>🗓 نیا سال بجٹ</h3><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+Object.keys(NBT).map(function(t,i){return '<button class="btn" style="padding:18px;background:'+['#2f7d5b','#3567a8','#7a4fa3','#b4692a'][i]+';color:#fff" onclick="NB.cur=false;nbOpen(\''+t+'\')">📋 '+NBT[t]+'</button>';}).join('')+'</div><button class="btn block" style="margin-top:10px;background:#8a2f4d;color:#fff" onclick="openTashkhees()">📝 تشخیص آمد جماعتی چندہ جات</button>');}
+function nbOpen(t){NB.type=t;showModal('<h3>📋 بجٹ '+NBT[t]+'</h3><div style="display:flex;gap:8px;align-items:center"><button class="btn outline sm" onclick="openNewBudget()">⬅ واپس</button><span>سال</span><input type="text" style="width:120px" value="'+kEsc(nbYear(t))+'" onchange="NB.yr[NB.type]=this.value;nbOpen(NB.type)"></div>'+'<div class="toolbar"><button class="btn sm '+(NB.cur?'outline':'')+'" onclick="NB.cur=false;nbOpen(NB.type)">نیا سال فارم</button><button class="btn sm '+(NB.cur?'':'outline')+'" onclick="NB.cur=true;nbOpen(NB.type)">📄 موجودہ بجٹ کاپی</button></div>'+nbBtns('nbPrint()','nbShare()')+'<div class="tbl-wrap">'+nbBody(t)+'</div>');}
+function nbPrint(){executePrint('بجٹ '+NBT[NB.type],nbBody(NB.type),{orientation:'landscape',fontScale:0.8,watermark:false});}
+function nbShare(){var t=NB.type,l=t==='lz'?DB.khatas.map(function(k){return k.name_ur||k.name_en;}):nbList(t).map(function(m){return m.name+' — گزشتہ وعدہ '+fmtNum(nbPrev(m));});shareReport('بجٹ '+NBT[t]+' '+nbYear(t),l.map(function(x,i){return (i+1)+'. '+x;}).join('\n'));}
+/* تشخیص آمد + موجودہ بجٹ کاپی */
+function nbBody(t){return NB.cur&&t==='lz'?lzHeaderHtml()+lzTable():nbForm(t);}
+function nbCopy(t){NB.cur=true;nbOpen(t);}
+function nbDob(m){return m.dob?m.dob.split('-').reverse().join('/'):'';}
+function nbAge(m){return m.dob?Math.floor((Date.now()-new Date(m.dob))/31557600000):'';}
+function nbSumBox(k){if(k!=='wj')return '<div class="toolbar"><button class="btn sm" onclick="nbCopy(\'tj\')">📄 موجودہ بجٹ کاپی</button></div>';
+ return '<div class="toolbar"><button class="btn sm" onclick="nbCopy(\'wj\')">📄 موجودہ بجٹ کاپی (بالغان)</button><button class="btn sm" onclick="nbCopy(\'at\')">📄 موجودہ بجٹ کاپی (اطفال)</button></div>';}
+var TA={no:'',addr:''};
+function taHtml(kh,one){var k=kh||DB.khatas.find(function(x){return String(x.number)===String(TA.no).trim();})||{};
+ var L=function(l,v,w){return '<span>'+l+' <span style="display:inline-block;min-width:'+(w||180)+'px;border-bottom:1px solid #000;text-align:center">'+kEsc(v||'')+'&nbsp;</span></span>';},row=function(a){return '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:10px 0">'+a+'</div>';},d=' ................................';
+ var P=function(x){return '<p style="margin:7px 0;text-align:justify">'+x+'</p>';},H=function(x){return '<h3 style="text-align:center;text-decoration:underline;margin:8px 0">'+x+'</h3>';};
+ return '<div dir="rtl" style="line-height:'+(one?1.8:2)+';font-size:'+(one?13:14)+'px"><div style="'+(one?'':'page-break-after:always;break-after:page')+'">'+H('تشخیص آمد جماعتی چندہ جات')
+ +row(L('نام',k.name_ur||k.name_en,260)+L('وصیت نمبر',k.wasiyatNo,140))+row(L('ولدیت/زوجیت',k.rel_ur,420))+row(L('مکان نمبر','',220)+L('حلقہ',k.area,180))
+ +row('<span>آمد ماہوار (سال رواں) 1۔تنخواہ/الاؤنس/بونس'+d+'</span><span>2۔کرایہ مکان/دوکان'+d+'</span>')+row('<span>3۔آمد زمین'+d+'</span><span>4۔ ٹیوشن'+d+'</span>')+row('<span>5۔امداد/جیب خرچ/وظیفہ وغیرہ'+d+'</span><span>6۔شیئرز اور سرٹیفکیٹس سے آمد'+d+'</span>')+row('<span>7۔دیگر'+d+'</span>')
+ +row(L('تبدیلی ایڈریس','',420))+'<h3 style="margin:14px 0 4px">نوٹ:</h3>'
+ +P('1۔ایک سے زائد ذرائع آمد ہوں تو الگ الگ ذریعہ آمد درج کریں۔مثلاً (تنخواہ+مقررہ الاؤنسز+بونس)،مکان کا کرایہ،دوکان کا کرایہ،زمین کی آمد،ٹیوشن،شیئرز اور سرٹیفکیٹس سے آمد،بچوں یا عزیزوں سے ملنے والی امداد وغیرہ۔')
+ +P('2۔ملازمین کی سالانہ ترقیوں کے بعد جو تنخواہ بنے اس پر چندہ واجب ہوتا ہے۔صرف گریڈ بنیادی تنخواہ کو ہی آمد میں درج نہ کیا جائے۔')
+ +P('3۔تنخواہ میں سے لئے جانے والے قرض/پیشگیوں پر یکمشت چندہ دینے کی صورت میں اس پر کاٹی جانے والی قسط آمد میں شمار نہ ہوگی۔بصورت دیگر پوری تنخواہ آمد میں درج کی جائے۔')
+ +P('4۔بعد تکمیل یہ فارم سیکرٹری صاحب مال حلقہ کو دے دیں۔')+'</div>'+(one?'':'<div>'
+ +H('جماعتی چندہ جات مع شرح')
+ +P('۔حصہ آمد:(الف)ہر موصی اپنی وصیت میں بیان کردہ شرح وصیت کے مطابق (جو 1/10 سے 1/3 تک ہو سکتی ہے)اپنی ہر قسم کی آمدنی پر چندہ ادا کرنے کا پابند ہے۔یہ چندہ حصہ آمد کہلاتا ہے۔(موصی اگر 6 ماہ سے زائد کا بقایا دار ہو تو اس کی وصیت کی منسوخی کا معاملہ صدر انجمن احمدیہ میں پیش ہو سکتا ہے۔')
+ +P('(ب)ہر موصی اپنی جائیداد کے ذریعہ سے حاصل ہونے والی آمد پر 1/16 کی شرح سے چندہ ادا کرنے کا پابند ہے۔اس چندہ کو حصہ آمد بشرح چندہ عام کہا جاتا ہے۔ایسی جائیداد جس کی باقاعدہ تشخیص کروا کر موصی حصہ جائیداد ادا کر چکا ہو اس کی آمدنی پر بھی حصہ آمد بشرح چندہ عام کی ادائیگی لازمی ہے۔')
+ +P('2۔چندہ عام: غیر موصی اصحاب و خواتین ہر ذریعہ سے حاصل ہونے والی اپنی تمام آمدن پر 1/16 حصہ چندہ ادا کرتے ہیں اسے چندہ عام کہا جاتا ہے۔')
+ +P('3۔چندہ جلسہ سالانہ: تمام موصی اور غیر موصی احباب کو اپنی کل سالانہ آمدن کا 1/120 حصہ ادا کرنا ضروری ہے۔یہ چندہ جلسہ سالانہ کہلاتا ہے۔')
+ +H('آمد کی تعریف')
+ +P('ہر قسم کا سرمایہ خواہ وہ زمین،مکان،مشینری،روپیہ یا ذاتی ہنر کی صورت میں ہو اس سے جو آمدنی حاصل کی جائے گی اس پر چندہ واجب ہوگا۔اسی طرح انعام وظیفہ یا گذارہ کی صورت میں جو روپیہ نقدی کی صورت میں حاصل ہو،پنشن کی کمیوٹ شدہ رقم،گریجویٹی،پراویڈنٹ فنڈ اور آمد از بچگان و رشتہ داران جس کا خرچ اس کے اختیار میں ہو پر بھی چندہ واجب ہے۔ان تمام آمدنیوں پر پوری شرح سے چندہ ادا نہ ہونے کی صورت میں بقایا دار شمار ہوتا ہے۔')
+ +H('چندہ عام کی شرح میں تخفیف')
+ +P('(الف) غیر موصی احباب اگر کسی اشد مجبوری اور تنگی کی وجہ سے چندہ عام کی مقررہ شرح میں تخفیف کی اجازت لینا چاہتے ہوں تو ان کی درخواست جو حضور انور کے نام ہو نظارت مال آمد یا براہ راست حضور انور کی خدمت میں بھجوائی جا سکتی ہے۔نظارت مال آمد میں بھجوائی گئی درخواست نظارت اپنی سفارش کے ساتھ حضور انور کی خدمت میں پیش کرتی ہے۔منظوری ہونے تک شرح میں تبدیلی نہیں ہوتی۔رعایت شرح ایک سال کے لیے ہوتی ہے۔نئے سال میں نئے سرے سے اجازت لینی ضروری ہے۔')
+ +P('(ب) اجازت لے کر شرح سے کم چندہ دینے والے ووٹ دینے کے تو حقدار رہیں گے لیکن جماعتی خدمت یعنی عہدوں پر پابندی ہوتی ہے۔یہ اس لئے کہ مبادا مالی قربانی میں پیچھے رہنے والا عہدیدار دوسروں کے لئے غلط نمونہ بن جائے۔')+'</div>')+'</div>';}
+function nbTile(v,l,bg,due){return '<div class="sh-tile" style="background:'+bg+';border:0;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.18)"><b style="color:#fff">'+v+'</b><span style="color:#fff">'+l+'</span></div>';}
+function nbWj(){return SH().list.filter(function(m){return m.kind==='wj';});}
+function nbTiles(){var L=nbWj(),S=function(f){return fmtNum(L.reduce(function(a,m){return a+f(m);},0));};
+ return nbTile(S(nbA),'کل وعدہ بالغان','linear-gradient(135deg,#2f7d5b,#43a57a)')+nbTile(S(nbC),'کل وعدہ اطفال','linear-gradient(135deg,#7a4fa3,#a071c9)')+nbTile(S(nbT),'کل وعدہ نگر پارکر','linear-gradient(135deg,#b4692a,#dc8c45)');}
+function nbAdultRow(all,target){var v=0,pd=0;nbWj().forEach(function(m){v+=nbA(m);});all.forEach(function(r){pd+=Math.min(r.paid,nbA(r.m));});
+ return nbTile(fmtNum(v),'وعدہ بالغان','linear-gradient(135deg,#2f7d5b,#43a57a)')+nbTile(fmtNum(pd),'وصولی بالغان','linear-gradient(135deg,#3567a8,#5590d6)')+nbTile(fmtNum(target>0?target-pd:v-pd),target>0?'بقایا بالغان (ٹارگٹ کے حساب سے)':'بقایا بالغان','linear-gradient(135deg,#a8364a,#d65a6e)');}
+function taList(){return DB.khatas.slice().sort(function(a,b){return a.number-b.number;});}
+function taFind(q){var box=document.getElementById('taDrop');if(!box)return;q=String(q||'').trim().toLowerCase();
+ var l=taList().filter(function(k){return !q||(k.number+' '+(k.name_ur||'')+' '+(k.name_en||'')+' '+(k.rel_ur||'')).toLowerCase().indexOf(q)>=0;});
+ box.style.display='block';box.innerHTML=l.map(function(k){return '<div style="padding:8px 10px;border-bottom:1px solid #ddd;cursor:pointer" onclick="TA.no=\''+k.number+'\';openTashkhees()"><b>'+k.number+'</b> — '+kEsc(k.name_ur||k.name_en)+' <small>'+kEsc(k.rel_ur||'')+'</small></div>';}).join('')||'<div style="padding:8px">کوئی نام نہیں ملا</div>';}
+function taAllHtml(){return taList().map(function(k,i){return '<div style="'+(i?'page-break-before:always;break-before:page':'')+'">'+taHtml(k,true)+'</div>';}).join('');}
+function openTashkhees(all){TA.all=!!all;var k=taList().find(function(x){return String(x.number)===String(TA.no);});
+ showModal('<h3>📝 تشخیص آمد جماعتی چندہ جات</h3><div class="row2"><div style="position:relative"><label>کھاتہ نمبر / نام</label><input type="text" autocomplete="off" placeholder="نمبر یا نام لکھیں" value="'+(k&&!all?kEsc(k.number+' — '+(k.name_ur||k.name_en)):'')+'" onfocus="this.select();taFind(\'\')" oninput="taFind(this.value)"><div id="taDrop" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;box-shadow:0 8px 20px rgba(0,0,0,.3);max-height:260px;overflow:auto;border:1px solid #999;border-radius:8px;background:#fff;color:#000"></div></div><div style="align-self:start"><label>&nbsp;</label><button class="btn block" style="background:#3567a8;color:#fff" onclick="openTashkhees(true)">👥 تمام کھاتوں کا فارم ('+DB.khatas.length+')</button></div></div>'+nbBtns('taPrint()','taShare()').replace('پرنٹ','پرنٹ / PDF')+'<button class="btn sm" style="background:#1d6f42;color:#fff;margin-bottom:8px" onclick="taExcel()">📊 Excel ڈاؤن لوڈ (تمام کھاتے)</button>'+'<div style="background:#fff;color:#000;padding:10px">'+(all?taAllHtml():taHtml())+'</div>');}
+function taExcel(){var h=['کھاتہ نمبر','نام','ولدیت/زوجیت','وصیت نمبر','مکان نمبر','حلقہ','تنخواہ/الاؤنس/بونس','کرایہ مکان/دوکان','آمد زمین','ٹیوشن','امداد/جیب خرچ/وظیفہ','شیئرز/سرٹیفکیٹس','دیگر','تبدیلی ایڈریس'];
+ downloadReportCsv('تشخیص آمد جماعتی چندہ جات','<table><tr>'+h.map(function(x){return '<th>'+x+'</th>';}).join('')+'</tr>'+taList().map(function(k){return '<tr>'+[k.number,k.name_ur||k.name_en,k.rel_ur,k.wasiyatNo,'',k.area].map(function(x){return '<td>'+kEsc(x||'')+'</td>';}).join('')+new Array(9).join('<td></td>')+'</tr>';}).join('')+'</table>');}
+function taPrint(){executePrint('تشخیص آمد جماعتی چندہ جات',TA.all?taAllHtml():taHtml(),{orientation:'portrait',watermark:false});}
+function taShare(){var x=TA.all?taList().map(function(k){return k.number+'. '+(k.name_ur||k.name_en)+' '+(k.rel_ur||'');}).join('\n'):taHtml().replace(/<\/(p|h3|div)>/g,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ');shareReport('تشخیص آمد جماعتی چندہ جات',x);}
+(function(){var rd=renderDashboard;renderDashboard=function(){return rd().replace('<button class="dash-act a7"','<button class="dash-act a12" style="--c:#2bb3a3" onclick="openNewBudget()"><span class="ico">🗓</span><span>نیا سال بجٹ</span></button><button class="dash-act a7"');};
+var rl=renderLocalKharch;renderLocalKharch=function(){return '<div style="margin-bottom:8px"><button class="btn sm" style="background:#7a4fa3;color:#fff" onclick="openMadwarKharch()">📊 مد وار خرچ</button></div>'+rl();};
+if(typeof render==='function') try{render();}catch(e){}})();
 </script>
 </body>
 </html>
